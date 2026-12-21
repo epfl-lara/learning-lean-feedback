@@ -89,9 +89,9 @@ done
 # KV cache freed) outside the reward phase, so they take no GPU memory from generation or the
 # update; host RAM holds their weights meanwhile (about 16 + 8 GiB per GPU).
 # Each fraction must hold the model's bf16 weights, the KV cache of one 32,768-token sequence
-# (4.5 GiB for either model) and vLLM's workspace. For the 8B gate that is over 20 GiB, more
-# than 0.20 of an 80 GB GPU: raise HYBRID_GATE_GPU_UTIL on such GPUs.
-HYBRID_GATE_GPU_UTIL=${HYBRID_GATE_GPU_UTIL:-0.20}
+# (4.5 GiB for either model) and vLLM's workspace. For the 8B gate that is over 20 GiB, so
+# it gets 0.35 of an 80 GB GPU.
+HYBRID_GATE_GPU_UTIL=${HYBRID_GATE_GPU_UTIL:-0.35}
 HYBRID_FEEDBACK_GPU_UTIL=${HYBRID_FEEDBACK_GPU_UTIL:-0.25}
 # Concurrent sequences per engine. The gate is one forward pass per candidate and is
 # prefill-bound.
