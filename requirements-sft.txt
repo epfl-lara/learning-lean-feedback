@@ -1,0 +1,8 @@
+# Qwen continued pretraining and evaluator SFT (Python 3.12, CUDA 12), in an environment separate from requirements.txt.
+# LLaMA-Factory fork used for the paper: neat packing (per-sequence attention masks) on Transformers 4.57.3.
+# Install FlashAttention-2 after PyTorch: pip install flash-attn --no-build-isolation
+torch==2.9.0
+llamafactory @ git+https://github.com/epfl-lara/LlamaFactory.git@360b8f1c7aa883e2a83b5b85d5f55579502e8558
+transformers==4.57.3
+deepspeed>=0.10.0,<=0.18.4
+liger-kernel==0.6.4

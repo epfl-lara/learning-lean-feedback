@@ -1,0 +1,19 @@
+# Benchmark parquet: python3 fetch_benchmark.py (or build_benchmark.py from raw runs)
+data/*.parquet
+# build_benchmark.py's run registry and manifests record local file paths.
+runs.json
+data/*.json
+
+# Per-row model outputs, raw generations and run outputs.
+*.npy
+*.npz
+logs/
+runs/
+*.log
+feedback_quality/
+
+# Scratch
+__pycache__/
+*.py[cod]
+_smoke*
+*_smoke.jsonl

@@ -1,2 +1,13 @@
-# cache and other artifacts produced by Lean's Lake build tool
+# Lean build artifacts
 .lake/
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# Local data, checkpoints and run outputs
+/data/
+/runs/
+/results/
+/outputs/
+/saves/
+wandb/

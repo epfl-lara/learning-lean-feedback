@@ -1,0 +1,9 @@
+{
+  "lean_docs": {
+    "hf_hub_url": "EPFL-LARA/lean-world-model-cpt",
+    "split": "train",
+    "columns": {
+      "prompt": "text"
+    }
+  }
+}

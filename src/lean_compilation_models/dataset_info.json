@@ -1,0 +1,27 @@
+{
+  "lean_validity_one_token_train": {
+    "file_name": "../../data/lean_validity_one_token_qwen3/train.parquet",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "prompt",
+      "response": "response"
+    }
+  },
+  "lean_validity_one_token_validation": {
+    "file_name": "../../data/lean_validity_one_token_qwen3/validation.parquet",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "prompt",
+      "response": "response"
+    }
+  },
+  "lean_answer_validation": {
+    "hf_hub_url": "EPFL-LARA/lean-compiler-training-corpus",
+    "split": "train",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "source_code",
+      "response": "validation"
+    }
+  }
+}

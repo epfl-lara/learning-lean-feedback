@@ -1,0 +1,31 @@
+# GRPO training (Lean-only and hybrid rewards), evaluator inference and the benchmark scripts
+# (Python 3.12, CUDA 12). The paper's runs used PyTorch 2.9.0, vLLM 0.12.0 and Transformers 4.57.3
+# (for example the public image verlai/verl:vllm012.latest). Afterwards install FlashAttention-2 and
+# the veRL fork without its dependencies:
+#   pip install flash-attn --no-build-isolation
+#   pip install --no-deps "verl @ git+https://github.com/Lemmy00/verl.git@80f6c39d022a8ab76c5fb0053f9c5dd3277934b6"
+# LLaMA-Factory training of the Qwen evaluators uses a separate environment: see requirements-sft.txt.
+torch==2.9.0
+vllm==0.12.0
+transformers==4.57.3
+accelerate>=1.3,<1.13
+datasets>=3.6,<5.0
+huggingface-hub>=0.35,<0.37
+safetensors
+ray[default]>=2.49,<2.54
+tensordict==0.10.0
+hydra-core>=1.3,<1.4
+omegaconf==2.3.0
+codetiming>=1.4,<2.0
+torchdata>=0.10,<=0.11.0
+lean-interact>=0.11,<0.12
+numpy>=2.1,<2.3
+pandas>=2.3,<2.4
+pyarrow>=19
+scikit-learn
+aiohttp
+psutil
+orjson
+tqdm
+pytest
+pyyaml

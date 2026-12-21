@@ -1,0 +1,75 @@
+# One-token Qwen3-8B validity classifier (released: EPFL-LARA/lean-one-token-qwen3-8b).
+# Full-parameter SFT from the Qwen3-8B CPT checkpoint (src/training/cpt/cpt_qwen3_8b.yaml)
+# on data/lean_validity_one_token_qwen3/train.parquet, written by
+# prepare_lean_validity_one_token.py. Each example supervises exactly one token
+# (true/false): template empty, train_on_prompt false, no EOS appended.
+# Paper settings: lr 1e-5, cosine schedule with 5% warmup, BF16, clip 1.0, examples
+# packed into 32,768-token sequences (neat_packing needs the LLaMA-Factory fork),
+# one epoch = 16,250 optimizer steps at the paper's data size. Effective batch 8 =
+# 8 GPUs x 1 sequence x 1 accumulation step.
+#
+#   bash src/training/train.sh src/lean_compilation_models/qwen_one_token/train_one_token_qwen3_8b.yaml
+#
+# Relative paths resolve against the repository root (train.sh runs there).
+
+### model
+model_name_or_path: outputs/cpt-qwen3-8b
+trust_remote_code: false
+flash_attn: fa2
+enable_liger_kernel: true
+disable_gradient_checkpointing: false
+use_reentrant_gc: false
+
+### method
+stage: sft
+do_train: true
+finetuning_type: full
+deepspeed: src/training/ds_z2_config.json
+seed: 42
+data_seed: 42
+
+### dataset
+dataset: lean_validity_one_token_train
+dataset_dir: src/lean_compilation_models
+template: empty
+cutoff_len: 32768
+packing: true
+neat_packing: true
+train_on_prompt: false
+enable_thinking: false
+preprocessing_num_workers: 64
+dataloader_num_workers: 8
+overwrite_cache: false
+
+### output
+output_dir: outputs/lean-one-token-qwen3-8b
+logging_steps: 10
+save_steps: 0.11
+save_total_limit: 2
+overwrite_output_dir: true
+plot_loss: true
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 1
+learning_rate: 1.0e-5
+num_train_epochs: 1.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.05
+optim: adamw_torch_fused
+bf16: true
+tf32: true
+ddp_timeout: 180000000
+max_grad_norm: 1.0
+
+### eval
+# LlamaFactory's generic SFT evaluator materializes 32768 x vocabulary logits,
+# which is unnecessary for this task and runs out of memory even on an 80 GB GPU.
+# Use predict_lean_validity_qwen.py or the benchmark harness, which request only
+# the final-position logits.
+eval_strategy: "no"
+compute_accuracy: false
+
+### logging
+report_to: none
+run_name: qwen3-8b-lean-validity-one-token

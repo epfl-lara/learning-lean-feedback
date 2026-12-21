@@ -1,0 +1,76 @@
+# Feedback Qwen3-4B model (released: EPFL-LARA/lean-feedback-qwen3-4b).
+# Full-parameter SFT from the Qwen3-4B CPT checkpoint (src/training/cpt/cpt_qwen3_4b.yaml)
+# on EPFL-LARA/lean-compiler-training-corpus: prompt = source_code (the raw program,
+# which ends in two newlines; predict_feedback_validity.format_source builds the same
+# string), response = validation (the program annotated with Lean's goal states and
+# messages, ending in a literal <|endoftext|>). Template empty: no chat template and no
+# added EOS. The loss covers the response only (train_on_prompt false).
+# Paper settings: lr 1e-5, cosine schedule with 5% warmup, BF16, clip 1.0, examples
+# packed into 32,768-token sequences (neat_packing needs the LLaMA-Factory fork),
+# one epoch = 55,470 optimizer steps at the paper's data size. Effective batch 8 =
+# 8 GPUs x 1 sequence x 1 accumulation step.
+#
+#   bash src/training/train.sh src/lean_compilation_models/feedback_generator/train_feedback_qwen3_4b.yaml
+#
+# Relative paths resolve against the repository root (train.sh runs there).
+
+### model
+model_name_or_path: outputs/cpt-qwen3-4b
+trust_remote_code: false
+flash_attn: fa2
+enable_liger_kernel: true
+# LlamaFactory enables model-side checkpointing. Keep it non-reentrant and do
+# not ask Transformers' Trainer to configure a second checkpointing path.
+disable_gradient_checkpointing: false
+use_reentrant_gc: false
+
+### method
+stage: sft
+do_train: true
+finetuning_type: full
+deepspeed: src/training/ds_z2_config.json
+seed: 42
+data_seed: 42
+
+### dataset
+dataset: lean_answer_validation
+dataset_dir: src/lean_compilation_models
+template: empty
+cutoff_len: 32768
+packing: true
+neat_packing: true
+train_on_prompt: false
+enable_thinking: false
+preprocessing_num_workers: 32
+dataloader_num_workers: 8
+overwrite_cache: false
+
+### output
+output_dir: outputs/lean-feedback-qwen3-4b
+logging_steps: 10
+# Ratios are resolved against max_steps. 0.11 permits at most nine periodic
+# evals/saves; LlamaFactory's final eval is therefore the tenth at most.
+save_steps: 0.11
+save_total_limit: 2
+overwrite_output_dir: true
+plot_loss: true
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 1
+learning_rate: 1.0e-5
+num_train_epochs: 1.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.05
+optim: adamw_torch_fused
+bf16: true
+tf32: true
+ddp_timeout: 180000000
+max_grad_norm: 1.0
+
+### eval
+do_eval: False
+
+### logging
+report_to: none
+run_name: qwen3-4b-lean-eval-model

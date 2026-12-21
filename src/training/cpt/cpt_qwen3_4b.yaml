@@ -1,0 +1,62 @@
+# Continued pretraining of Qwen/Qwen3-4B-Base on the Lean CPT corpus EPFL-LARA/lean-world-model-cpt
+# (Lean source and documentation from Mathlib and Lean Pool, about 130M tokens).
+# Its output starts the feedback model (src/lean_compilation_models/feedback_generator/train_feedback_qwen3_4b.yaml).
+# Paper settings: next-token prediction on packed 16,384-token sequences, lr 5e-6,
+# cosine schedule with 3% warmup, BF16, clip 1.0, one epoch. Effective batch 8 =
+# 8 GPUs x 1 sequence x 1 accumulation step.
+#
+#   bash src/training/train.sh src/training/cpt/cpt_qwen3_4b.yaml
+#
+# Relative paths resolve against the repository root (train.sh runs there).
+
+### model
+model_name_or_path: Qwen/Qwen3-4B-Base
+trust_remote_code: true
+
+### method
+stage: pt
+do_train: true
+finetuning_type: full
+deepspeed: src/training/ds_z2_config.json
+
+### dataset
+dataset: lean_docs
+dataset_dir: src/training/cpt
+template: empty
+cutoff_len: 16384
+packing: true
+enable_thinking: false
+preprocessing_num_workers: 32
+dataloader_num_workers: 8
+overwrite_cache: true
+
+### output
+output_dir: outputs/cpt-qwen3-4b
+logging_steps: 5
+save_steps: 1000
+save_total_limit: 1
+overwrite_output_dir: true
+plot_loss: true
+
+### train
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 1
+learning_rate: 5.0e-6
+num_train_epochs: 1.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.03
+optim: adamw_torch
+bf16: true
+tf32: true
+gradient_checkpointing: true
+use_reentrant_gc: false
+flash_attn: fa2
+ddp_timeout: 180000000
+max_grad_norm: 1.0
+
+### eval
+do_eval: false
+
+### logging
+report_to: none
+run_name: qwen3-4b-cpt
