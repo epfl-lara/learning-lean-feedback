@@ -4,7 +4,7 @@
 Each proof is compiled once through lean-interact with tactic traces (Lean
 --lean_version with Mathlib at the tag of the same name, --timeout seconds per proof),
 and Lean's feedback is inserted into the code as compact feedback blocks, Lean comments
-of the form /- <feedback> ... </feedback> -/ (the format of Section 3.2 of the paper):
+of the form /- <feedback> ... </feedback> -/ (the format of Section 4.2 and Appendix C of the paper):
 
 - A state block ("-- proof state:") before each tactic line gives the state in which
   the tactic starts; tactics on the same source line share one block. Within a proof,

@@ -101,7 +101,7 @@ def test_official_v2_provers_use_their_model_card_chat_templates():
         "/cache/models--Goedel-LM--Goedel-Prover-V2-8B/snapshots/revision"
     )
     assert not model_uses_model_card_chat_template("Goedel-LM/Goedel-Prover-SFT")
-    assert not model_uses_model_card_chat_template("formalmathatepfl/qwen3-8B-finetuned")
+    assert not model_uses_model_card_chat_template("EPFL-LARA/lean-feedback-qwen3-4b")
 
 
 def test_deepseek_parser_does_not_duplicate_generated_imports():

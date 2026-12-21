@@ -3,12 +3,13 @@
 # (for example the public image verlai/verl:vllm012.latest). Afterwards install FlashAttention-2 and
 # the veRL fork without its dependencies:
 #   pip install flash-attn --no-build-isolation
-#   pip install --no-deps "verl @ git+https://github.com/Lemmy00/verl.git@80f6c39d022a8ab76c5fb0053f9c5dd3277934b6"
+#   pip install --no-deps "verl @ git+https://github.com/Lemmy00/verl.git@bcf35cf0583d2f372291fa8c59b3b4d07232ef61"
 # LLaMA-Factory training of the Qwen evaluators uses a separate environment: see requirements-sft.txt.
 torch==2.9.0
 vllm==0.12.0
 transformers==4.57.3
 accelerate>=1.3,<1.13
+peft
 datasets>=3.6,<5.0
 huggingface-hub>=0.35,<0.37
 safetensors

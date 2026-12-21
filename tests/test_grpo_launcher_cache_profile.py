@@ -9,14 +9,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 GRPO_SCRIPT = REPO_ROOT / "src" / "training" / "grpo" / "grpo.sh"
 
 
-def _bash_major() -> int:
-    completed = subprocess.run(
-        ["bash", "-c", "echo ${BASH_VERSINFO[0]}"], capture_output=True, text=True
-    )
-    return int(completed.stdout.strip() or 0)
-
-
-@unittest.skipIf(_bash_major() < 4, "grpo.sh needs bash 4 or newer")
 class GrpoLauncherCacheProfileTests(unittest.TestCase):
     def _resolved_profile(
         self,

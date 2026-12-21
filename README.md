@@ -19,7 +19,7 @@ Python 3.12, CUDA 12.
 ```bash
 pip install -r requirements.txt
 pip install flash-attn --no-build-isolation
-pip install --no-deps "verl @ git+https://github.com/Lemmy00/verl.git@80f6c39d022a8ab76c5fb0053f9c5dd3277934b6"  # veRL with the Lean and hybrid rewards (branch iclr2027)
+pip install --no-deps "verl @ git+https://github.com/Lemmy00/verl.git@bcf35cf0583d2f372291fa8c59b3b4d07232ef61"  # veRL with the Lean and hybrid rewards (branch iclr2027)
 bash scripts/setup_lean.sh                                                          # Lean v4.15.0 + Mathlib
 ```
 
@@ -33,7 +33,7 @@ Run everything from the repository root.
 |---|---|
 | ModernBERT-large classifier | `bash src/lean_compilation_models/encoder_classifier/run_cpt.sh`, then `run_classifier.sh` |
 | Qwen CPT | `bash src/training/train.sh src/training/cpt/cpt_qwen3_8b.yaml` (4B: `cpt_qwen3_4b.yaml`) |
-| One-token Qwen3-8B classifier | `bash src/training/train.sh src/lean_compilation_models/qwen_one_token/train_one_token_qwen3_8b.yaml` |
+| One-token Qwen3-8B classifier | Prepare `data/lean_validity_one_token_qwen3/train.parquet` with `python src/lean_compilation_models/qwen_one_token/prepare_lean_validity_one_token.py --input <answer_data.parquet> --output-dir data/lean_validity_one_token_qwen3`, then `bash src/training/train.sh src/lean_compilation_models/qwen_one_token/train_one_token_qwen3_8b.yaml` |
 | Feedback Qwen3-4B model | `bash src/training/train.sh src/lean_compilation_models/feedback_generator/train_feedback_qwen3_4b.yaml` |
 | Score programs with an evaluator | `python src/lean_compilation_models/encoder_classifier/predict.py <file>` (also `qwen_one_token/predict_lean_validity_qwen.py`, `feedback_generator/predict_feedback_validity.py`) |
 | Benchmark results (accuracy, feedback quality, throughput) | [`src/lean_compilation_models/evaluator_benchmark/README.md`](src/lean_compilation_models/evaluator_benchmark/README.md) |
@@ -41,6 +41,7 @@ Run everything from the repository root.
 | GRPO, hybrid reward (cascade) | `MODEL_PATH=<8B prover> bash src/training/grpo/run_hybrid_grpo.sh` |
 | GRPO, hybrid reward (one classifier) | `CLASSIFIER=one-token MODEL_PATH=<8B prover> bash src/training/grpo/run_hybrid_classifier_grpo.sh` (or `CLASSIFIER=modernbert`) |
 | GRPO, cascade reward only | `MODEL_PATH=<8B prover> bash src/training/grpo/run_cascade_only_grpo.sh` |
+| Export GRPO checkpoint | `python src/model/verl_checkpoint_to_hf.py --checkpoint runs/<experiment>/checkpoints/global_step_<N> --output models/<name> --reference <8B prover>` |
 | miniF2F evaluation | `python src/evaluate_prover_model_run.py -m <checkpoint> -i benchmarks/minif2f.jsonl -ma 32 --raw_outputs`, then `python src/evaluate_prover_lean_verifier.py -i results/<run>_raw.json` |
 
 The hybrid reward is in [`src/training/grpo/lean_reward_hybrid.py`](src/training/grpo/lean_reward_hybrid.py) and the Lean reward in [`lean_reward.py`](src/training/grpo/lean_reward.py). Each script's header lists its settings and inputs.

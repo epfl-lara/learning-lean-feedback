@@ -98,8 +98,10 @@ export TOTAL_EPOCHS=${TOTAL_EPOCHS:-1}
 export LR_WARMUP_STEPS=${LR_WARMUP_STEPS:-25}
 export KL_LOSS_COEF=${KL_LOSS_COEF:-0.01}
 export FEEDBACK_LOSS_LAMBDA=${FEEDBACK_LOSS_LAMBDA:-0.0}
-# Rollout sampling (Table 13): temperature 1.0, top-p 0.95, tensor parallelism 1.
-export ROLLOUT_TOP_P=${ROLLOUT_TOP_P:-0.95}
+# Rollout sampling: temperature 1.0, top-p 1.0 (untruncated sampling so rollouts match the
+# policy distribution used in GRPO updates; Table 13's initial runs used 0.95, selectable
+# with ROLLOUT_TOP_P=0.95), tensor parallelism 1.
+export ROLLOUT_TOP_P=${ROLLOUT_TOP_P:-1.0}
 export TENSOR_PARALLEL_SIZE=${TENSOR_PARALLEL_SIZE:-1}
 export DATA_SEED=${DATA_SEED:-1234}
 export NPROC_PER_NODE=${NPROC_PER_NODE:-8}

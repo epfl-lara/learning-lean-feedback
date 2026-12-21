@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# GRPO training of a Lean prover with verl. run_feedback_grpo.sh (world-model provers) and
-# run_classic_grpo.sh (standard prover) call this script; every setting is an environment
-# variable, and the arguments are appended to the trainer's Hydra overrides.
+# Shared GRPO launcher for Lean provers with verl. run_lean_grpo.sh, run_hybrid_grpo.sh,
+# run_hybrid_classifier_grpo.sh and run_cascade_only_grpo.sh call this script; every setting
+# is an environment variable, and the arguments are appended to the trainer's Hydra overrides.
 #
-#   bash src/training/grpo/grpo.sh [hydra.key=value ...]
+#   MODEL_PATH=<supervised 8B prover> bash src/training/grpo/grpo.sh [hydra.key=value ...]
 #
-# Defaults are the GRPO settings of "Formal Theorem Proving with Lean World Models"
-# (ICLR 2027): Equation 1 and Appendix B, Tables 10 and 11. The launchers set the values
-# that are specific to one run.
+# Shared defaults for "Learning Lean Feedback for Efficient Proof-Candidate Evaluation on
+# GPUs" (ICLR 2027): Section 6 and Appendix E, Table 13. The condition launchers set the
+# values specific to each reward condition.
 #
-# Steps: prepare the RL prompts (prepare_rl_data.py), tokenise the SFT replay pool when
-# replay is on (prepare_sft_replay.py), check the Lean headers of the prompts
+# Steps: prepare the RL prompts (prepare_rl_data.py), check the Lean headers of the prompts
 # (check_lean_header_contract.py), then run `python3 -m verl.trainer.main_ppo` from the veRL
 # fork github.com/Lemmy00/verl (branch iclr2027). VERL_ROOT, if set, is a checkout of the
 # fork and goes first on PYTHONPATH; otherwise the installed verl package is used. src/ is
@@ -86,12 +85,11 @@ else
     # carry no feedback blocks, so it replays its own SFT data, not the feedback pool.
     DEFAULT_SFT_REPLAY_DATASET=formalmathatepfl/sft_classic
     DEFAULT_SFT_REPLAY_SPLIT=sft_replay_classic
-    # No default: the standard prover's self-distillation SFT checkpoint
-    # (src/training/sft/self_distill_s8.yaml produces the one for S8).
+    # No default: pass the supervised prover checkpoint GRPO starts from.
     MODEL_PATH=${MODEL_PATH:-}
 fi
 if [[ -z "${MODEL_PATH}" ]]; then
-    echo "MODEL_PATH is required: the self-distillation SFT checkpoint GRPO starts from." >&2
+    echo "MODEL_PATH is required: the supervised prover checkpoint GRPO starts from." >&2
     exit 2
 fi
 
@@ -108,7 +106,7 @@ TRAIN_FILES=${TRAIN_FILES:-${DEFAULT_TRAIN_FILES}}
 VAL_FILES=${VAL_FILES:-${DEFAULT_VAL_FILES}}
 QUESTION_FIELD=${QUESTION_FIELD:-${DEFAULT_QUESTION_FIELD}}
 
-# Sequence lengths (Table 11): 2,048 prompt tokens, 30,720 response tokens, 32,768 in total.
+# Sequence lengths (Table 13): 2,048 prompt tokens, 30,720 response tokens, 32,768 in total.
 # Generation ends on the model's own EOS token. vLLM allows each request
 # min(MAX_PROMPT_LENGTH + MAX_RESPONSE_LENGTH, MAX_MODEL_LEN) - actual_prompt new tokens,
 # and verl keeps the first MAX_RESPONSE_LENGTH of them.
@@ -117,7 +115,7 @@ MAX_RESPONSE_LENGTH=${MAX_RESPONSE_LENGTH:-30720}
 MAX_MODEL_LEN=${MAX_MODEL_LEN:-32768}
 MAX_NUM_BATCHED_TOKENS=${MAX_NUM_BATCHED_TOKENS:-32768}
 
-# GRPO group size: how many responses to sample per prompt (Table 11: 8).
+# GRPO group size: how many responses to sample per prompt (Table 13: 8).
 ROLLOUT_N=${ROLLOUT_N:-8}
 
 # --- GPU capability probe -------------------------------------------------------------
@@ -130,20 +128,19 @@ GPU_TOTAL_MIB=${GPU_TOTAL_MIB//[[:space:]]/}
 [[ "${GPU_TOTAL_MIB}" =~ ^[0-9]+$ ]] || GPU_TOTAL_MIB=""
 unset _smi_out
 
-# Prompts per rollout batch and per PPO minibatch (Table 11: 128 prompts x 8 responses).
-# On the feedback arm the auxiliary feedback rows are appended to the batch, so a rollout
-# batch spans more than one minibatch and takes more than one optimizer step.
+# Prompts per rollout batch and per PPO minibatch (Table 13: 128 prompts x 8 responses).
 TRAIN_BATCH_SIZE=${TRAIN_BATCH_SIZE:-128}
-# Validation problems per evaluation (Table 11: at most 500). Keep this well below
+# Validation problems per evaluation (at most 500). Keep this well below
 # LEAN_MAX_CONTEXT_CACHE_ENTRIES: the Lean context cache refuses new entries once full.
 VAL_MAX_SAMPLES=${VAL_MAX_SAMPLES:-500}
 FILTER_OVERLONG_PROMPTS=${FILTER_OVERLONG_PROMPTS:-${DEFAULT_FILTER_OVERLONG_PROMPTS}}
 
 # vLLM tensor parallelism.
 TENSOR_PARALLEL_SIZE=${TENSOR_PARALLEL_SIZE:-1}
-# Training sampling (Table 11): temperature 1.0 (verl's default, not overridden) and
-# top-p 0.95.
-ROLLOUT_TOP_P=${ROLLOUT_TOP_P:-0.95}
+# Training sampling: temperature 1.0 (verl's default, not overridden) and top-p 1.0 so
+# rollouts match the full untruncated policy distribution used in the GRPO update. The
+# paper's initial runs (Table 13) used top-p 0.95; set ROLLOUT_TOP_P=0.95 to match them.
+ROLLOUT_TOP_P=${ROLLOUT_TOP_P:-1.0}
 
 # Weight-sync bucket for the actor -> vLLM update. The default 2048 MB is smaller than
 # Qwen3's fp32 embedding matrix (about 2.4 GB for its 152k vocabulary), and the first
@@ -151,7 +148,7 @@ ROLLOUT_TOP_P=${ROLLOUT_TOP_P:-0.95}
 # rollout.checkpoint_engine.update_weights_bucket_megabytes.
 WEIGHT_SYNC_BUCKET_MB=${WEIGHT_SYNC_BUCKET_MB:-8192}
 
-# Validation sampling (Table 11): temperature 0.3, top-p 0.95, one response per problem.
+# Validation sampling: temperature 0.3, top-p 0.95, one response per problem.
 # Set explicitly because verl's validation defaults are greedy.
 VAL_TEMPERATURE=${VAL_TEMPERATURE:-0.3}
 # Sampled validation; VAL_DO_SAMPLE=false gives greedy validation.
@@ -160,7 +157,7 @@ VAL_TOP_P=${VAL_TOP_P:-0.95}
 VAL_N=${VAL_N:-1}
 
 # Fixed data seed so the shuffle and the val subsample are reproducible across relaunches
-# (Table 11: 1234).
+# (Table 13: 1234).
 DATA_SEED=${DATA_SEED:-1234}
 # Fraction of each GPU vLLM may claim for weights and KV cache. verl loads the FSDP actor
 # before vLLM starts, so vLLM checks this fraction against the memory still free, not
@@ -195,18 +192,19 @@ DEFAULT_LOCAL_DIR=${DEFAULT_LOCAL_DIR:-${RUN_ROOT}/checkpoints}
 ROLLOUT_DATA_DIR=${ROLLOUT_DATA_DIR:-${RUN_ROOT}/rollouts}
 VALIDATION_DATA_DIR=${VALIDATION_DATA_DIR:-${RUN_ROOT}/validation_generations}
 SAVE_FREQ=${SAVE_FREQ:-50}
-# Validation every 25 training steps (Table 11).
+# Validation every 25 training steps.
 TEST_FREQ=${TEST_FREQ:-${DEFAULT_TEST_FREQ}}
-# Two epochs (Table 11). This also sets total_training_steps, the horizon of verl's default
-# cosine learning-rate schedule.
+# Total epochs (run_lean_grpo.sh sets 1 epoch per Table 13). This also sets
+# total_training_steps, the horizon of verl's default cosine learning-rate schedule.
 TOTAL_EPOCHS=${TOTAL_EPOCHS:-2}
 MAX_CKPT_TO_KEEP=${MAX_CKPT_TO_KEEP:-4}
-# Learning rate 3e-6 with 25 warmup steps (Table 11).
+# Learning rate 3e-6 with 25 warmup steps (Table 13).
 ACTOR_LR=${ACTOR_LR:-${DEFAULT_ACTOR_LR}}
 # Absolute warmup steps. -1 means "use the ratio", and the ratio defaults to 0.0 -- i.e. no
 # warmup at all. Absolute steps also keep the warmup independent of the run length.
 LR_WARMUP_STEPS=${LR_WARMUP_STEPS:-25}
-# KL coefficient beta (Table 11: 0.1, low-variance estimator, a separate loss term).
+# KL coefficient beta (run_lean_grpo.sh sets 0.01 per Table 13, low-variance estimator,
+# a separate loss term).
 KL_LOSS_COEF=${KL_LOSS_COEF:-${DEFAULT_KL_LOSS_COEF}}
 
 # The SFT run used LlamaFactory's "empty" template: raw prompt text followed
@@ -220,8 +218,8 @@ KL_LOSS_COEF=${KL_LOSS_COEF:-${DEFAULT_KL_LOSS_COEF}}
 # token or role markers.
 EMPTY_CHAT_TEMPLATE=${EMPTY_CHAT_TEMPLATE:-'{% for message in messages %}{% if message["role"] == "user" %}{{ message["content"] }}{% endif %}{% endfor %}'}
 
-# Lean verification settings, passed through to LeanRewardManager (Table 11: Lean v4.15.0,
-# 60 s per candidate, 800,000 heartbeats).
+# Lean verification settings, passed through to LeanRewardManager (Section 6 / Table 13:
+# Lean v4.15.0, 60 s per candidate, 800,000 heartbeats).
 LEAN_NUM_WORKERS=${LEAN_NUM_WORKERS:-64}
 LEAN_TIMEOUT=${LEAN_TIMEOUT:-60}
 LEAN_RETRY_ATTEMPTS=${LEAN_RETRY_ATTEMPTS:-2}
@@ -229,7 +227,7 @@ LEAN_RETRY_SLEEP=${LEAN_RETRY_SLEEP:-1.0}
 LEAN_REPLAY_TIMEOUT=${LEAN_REPLAY_TIMEOUT:-120}
 LEAN_VERSION=${LEAN_VERSION:-v4.15.0}
 LEAN_FEEDBACK_AUX=${LEAN_FEEDBACK_AUX:-${FEEDBACK_AUX_BOOL}}
-case "${LEAN_FEEDBACK_AUX,,}" in
+case "$(printf '%s' "${LEAN_FEEDBACK_AUX}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|y|on) LEAN_FEEDBACK_AUX_BOOL=true ;;
     *)               LEAN_FEEDBACK_AUX_BOOL=false ;;
 esac
@@ -239,11 +237,11 @@ esac
 # profile for standalone code.
 LEAN_HEADER_CACHE_MODE=${LEAN_HEADER_CACHE_MODE:-adaptive}
 LEAN_INCREMENTAL_OPTIMIZATION=${LEAN_INCREMENTAL_OPTIMIZATION:-1}
-case "${LEAN_INCREMENTAL_OPTIMIZATION,,}" in
+case "$(printf '%s' "${LEAN_INCREMENTAL_OPTIMIZATION}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|y|on) LEAN_INCREMENTAL_OPTIMIZATION_BOOL=true ;;
     *)               LEAN_INCREMENTAL_OPTIMIZATION_BOOL=false ;;
 esac
-if [[ "${LEAN_HEADER_CACHE_MODE,,}" == "off" && "${LEAN_INCREMENTAL_OPTIMIZATION_BOOL}" == "true" ]]; then
+if [[ "$(printf '%s' "${LEAN_HEADER_CACHE_MODE}" | tr '[:upper:]' '[:lower:]')" == "off" && "${LEAN_INCREMENTAL_OPTIMIZATION_BOOL}" == "true" ]]; then
     DEFAULT_LEAN_WARM_PRIMARY_HEADER=1
 else
     DEFAULT_LEAN_WARM_PRIMARY_HEADER=0
@@ -273,14 +271,14 @@ LEAN_STRIP_COMMENTS=${LEAN_STRIP_COMMENTS:-1}
 LEAN_MAX_HEARTBEATS=${LEAN_MAX_HEARTBEATS:-800000}
 LEAN_MAX_VERIFY_CHARS=${LEAN_MAX_VERIFY_CHARS:-0}
 
-# --- Reward (Equation 1; Table 11) --------------------------------------------------------
+# --- Reward shaping (run_lean_grpo.sh sets the Table 13 penalties) ------------------------
 # 1 for a verified proof and 0 for an ordinary failure, minus the candidate-timeout penalty
-# and, for unsuccessful responses only, the construction penalty. Nontermination is 0. The
-# other shaping terms below are implemented in lean_reward.py and are 0 (off) by default.
+# and, for unsuccessful responses only, the construction penalty. The other shaping terms
+# below are implemented in lean_reward.py and are overridden by run_lean_grpo.sh.
 #
 # Candidate timeout (0.02): a candidate whose Lean check exceeds LEAN_TIMEOUT gets no
-# verdict, stays in its GRPO group and pays this penalty (Appendix D.3). A failure of the
-# verification infrastructure is dropped from its group instead. 0 disables it.
+# verdict, stays in its GRPO group and pays this penalty. A failure of the verification
+# infrastructure is dropped from its group instead. 0 disables it.
 LEAN_TIMEOUT_PENALTY=${LEAN_TIMEOUT_PENALTY:-0.02}
 # A response with no Lean code. With the construction penalty on, such a response pays the
 # construction penalty instead (an unusable code block), never both.
@@ -320,22 +318,21 @@ LEAN_CONSTRUCTION_PENALTY=${LEAN_CONSTRUCTION_PENALTY:-0.2}
 # A response that ends inside an unclosed ```lean4 block is exempt from the give-up penalty;
 # with true, only if it did not stop on EOS.
 LEAN_GIVE_UP_EXEMPT_ONLY_IF_NOT_EOS=${LEAN_GIVE_UP_EXEMPT_ONLY_IF_NOT_EOS:-true}
-# Mixed-script penalty (0): when nonzero, a flat charge, verified responses included, for at
-# least 30 characters of CJK, Hangul, Kana, Cyrillic, Arabic, Hebrew, Devanagari or Thai
-# anywhere in the response (the gibberish heuristic of Appendix D.2, which is logged as a
-# metric either way).
+# Mixed-script penalty (output filter, Table 13): when nonzero, a flat charge, verified
+# responses included, for at least 30 characters of CJK, Hangul, Kana, Cyrillic, Arabic,
+# Hebrew, Devanagari or Thai anywhere in the response.
 LEAN_GIBBERISH_PENALTY=${LEAN_GIBBERISH_PENALTY:-0.0}
 # How much whitespace may follow the last closing fence and the rollout still count as
 # having stopped AT its proof (condition 3 of strict termination). 3 is the width of the
 # shapes the SFT format produces ("```", "```\n", "```\n\n") plus a character of slack;
 # 0 tolerates nothing after the fence. Over the bound the row is simply not terminated.
 LEAN_MAX_TRAILING_WS=${LEAN_MAX_TRAILING_WS:-3}
-# loss_agg_mode=seq-mean-token-mean (Table 11: sequence mean of token means) gives every
-# response the same weight whatever its length. With one response per micro-batch it is
-# identical to token-mean; the two differ once a micro-batch holds several sequences
-# (use_dynamic_bsz, or ppo_micro_batch_size_per_gpu above 1).
+# loss_agg_mode=seq-mean-token-mean (Table 13: mean token loss per response, then mean over
+# responses) gives every response the same weight whatever its length. With one response per
+# micro-batch it is identical to token-mean; the two differ once a micro-batch holds several
+# sequences (use_dynamic_bsz, or ppo_micro_batch_size_per_gpu above 1).
 #
-# Lower bound on the GRPO group std (Table 11: (1 - 1e-6)/sqrt(8)). 1/sqrt(ROLLOUT_N) is
+# Lower bound on the GRPO group std: (1 - 1e-6)/sqrt(ROLLOUT_N). 1/sqrt(ROLLOUT_N) is
 # the smallest std a 0/1-reward group with any correctness variance can have, so flooring
 # just below it never touches a group that has a real success signal; it only stops the
 # denominator collapsing in groups whose sole variance is a penalty. Set to 0 to disable.
@@ -353,54 +350,33 @@ MASK_AFTER_LAST_LEAN_BLOCK=${MASK_AFTER_LAST_LEAN_BLOCK:-False}
 # reward before group normalisation, decides "solved" from the unshaped verdict
 # (lean_status == "verified"), and refunds only the excess-attempt term.
 NEUTRALIZE_ATTEMPT_PENALTY_ALL_FAIL=${NEUTRALIZE_ATTEMPT_PENALTY_ALL_FAIL:-True}
-# Auxiliary feedback loss (Table 10). Lean annotates successful and failed candidates;
-# failed annotations stop at the first error.
+# Optional auxiliary feedback loss (off in this paper's GRPO runs; run_lean_grpo.sh sets
+# FEEDBACK_AUX=0).
 LEAN_FEEDBACK_INCLUDE_INVALID=${LEAN_FEEDBACK_INCLUDE_INVALID:-1}
 LEAN_FEEDBACK_FALLBACK_TIMEOUT=${LEAN_FEEDBACK_FALLBACK_TIMEOUT:-5}
 # A primary all-tactics timeout has already used the whole wall budget, so the bounded
 # correctness fallback is skipped after it.
 LEAN_FEEDBACK_FALLBACK_ON_TIMEOUT=${LEAN_FEEDBACK_FALLBACK_ON_TIMEOUT:-0}
-# Payload budgets (Table 10): 4,000 characters per feedback block and 16,000 per proof.
+# Payload budgets: 4,000 characters per feedback block and 16,000 per proof.
 # An oversized block loses its middle, so its head and the trailing error both survive.
 # Set either to 0 to disable.
 LEAN_FEEDBACK_MAX_BLOCK_CHARS=${LEAN_FEEDBACK_MAX_BLOCK_CHARS:-4000}
 LEAN_FEEDBACK_MAX_TOTAL_CHARS=${LEAN_FEEDBACK_MAX_TOTAL_CHARS:-16000}
-# Feedback-loss coefficient alpha (Table 10: 0.1).
+# Feedback-loss coefficient alpha (off by default).
 FEEDBACK_LOSS_LAMBDA=${FEEDBACK_LOSS_LAMBDA:-${DEFAULT_FEEDBACK_LOSS_LAMBDA}}
-# --- SFT replay (Table 10) ----------------------------------------------------------------
-# OFF by default; the world-model launcher turns it on. Cross-entropy on the target tokens
-# of real SFT examples, added to the same optimizer step as the policy gradient with
-# coefficient rho = SFT_REPLAY_LAMBDA.
-#
-# The pool is a PUBLISHED SPLIT, read from the hub like the RL prompts (161,030 direct and
-# repair examples). At launch it is tokenised for THIS run's model into ${RUN_ROOT}, so
-# every experiment owns its own copy and concurrent runs share nothing on disk.
+# --- Optional SFT replay (off in this paper's GRPO runs) ----------------------------------
 SFT_REPLAY_ENABLED=${SFT_REPLAY_ENABLED:-0}
 SFT_REPLAY_LAMBDA=${SFT_REPLAY_LAMBDA:-0.1}
-# GLOBAL sequences per optimizer step (Table 10: 128), split across the data-parallel ranks
-# by dp_actor (each rank draws samples/world_size), so the replay:rollout ratio does not
-# change with the GPU count.
 SFT_REPLAY_SAMPLES=${SFT_REPLAY_SAMPLES:-128}
 SFT_REPLAY_MICRO_BATCH=${SFT_REPLAY_MICRO_BATCH:-1}
 SFT_REPLAY_SEED=${SFT_REPLAY_SEED:-1234}
-# Cheap diagnostic: sample actor-gradient coordinates before and after replay backward to
-# measure replay strength and alignment. This does not change the optimized loss.
 SFT_REPLAY_GRAD_PROBE_SAMPLES=${SFT_REPLAY_GRAD_PROBE_SAMPLES:-65536}
-# Where the published split lives. DEFAULT_SFT_REPLAY_DATASET is set per-arm above (feedback
-# vs classic), because the two arms' SFT corpora present the task differently and a pool from
-# the wrong one would anchor the wrong format. Each arm selects its own published split.
 SFT_REPLAY_DATASET=${SFT_REPLAY_DATASET:-${DEFAULT_SFT_REPLAY_DATASET:-}}
 SFT_REPLAY_SPLIT=${SFT_REPLAY_SPLIT:-${DEFAULT_SFT_REPLAY_SPLIT}}
-# Prompt plus target at most 32,768 tokens (Table 10); re-checked when tokenising.
 SFT_REPLAY_MAX_TOKENS=${SFT_REPLAY_MAX_TOKENS:-32768}
-# Per-experiment, under the run's own directory: no cross-run cache, no staleness key. The
-# token ids are model-specific, and RUN_ROOT is already unique per experiment, so a relaunch
-# of the SAME experiment reuses its own pool and nothing else can collide with it.
 SFT_REPLAY_FILES=${SFT_REPLAY_FILES:-${RUN_ROOT}/sft_replay_pool.parquet}
 
-# Per-token weights inside feedback blocks (Table 10): 0.3 for state feedback, 0.5 for
-# blocks containing an error. The loss divides by the sum of the weights, so only their
-# ratio matters.
+# Per-token weights inside feedback blocks (used only when FEEDBACK_AUX=1).
 FEEDBACK_CE_WEIGHT=${FEEDBACK_CE_WEIGHT:-0.3}
 ERROR_FEEDBACK_CE_WEIGHT=${ERROR_FEEDBACK_CE_WEIGHT:-0.5}
 # Cross-entropy on the theorem statement: off, but passed explicitly because the fork
@@ -591,7 +567,7 @@ TRAINER_OVERRIDES=(
     trainer.max_actor_ckpt_to_keep="${MAX_CKPT_TO_KEEP}"
     trainer.val_before_train=False
     hydra.run.dir="${RUN_ROOT}/hydra"
-    "${EXTRA_ARGS[@]}"
+    ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 )
 
 if [[ "${GRPO_DRY_RUN}" == "1" ]]; then
@@ -671,30 +647,11 @@ if [[ "${DATA_NEEDS_PREPARE}" == "1" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Step 0b: Build the SFT replay pool, if enabled and not already built
+# Step 0b: Validate pre-built SFT replay pool if enabled (off in this repo)
 # ---------------------------------------------------------------------------
 if [[ "${SFT_REPLAY_WANTED}" == "1" ]]; then
-    # Reuse only within this experiment's own RUN_ROOT: a relaunch of the SAME experiment
-    # (same model, same name) skips the re-tokenise; a NEW experiment has a new RUN_ROOT and
-    # always builds fresh for its own model.
-    if [[ -f "${SFT_REPLAY_FILES}" ]]; then
-        echo "SFT replay pool already present: ${SFT_REPLAY_FILES}" >&2
-    else
-        echo "Tokenising SFT replay pool from ${SFT_REPLAY_DATASET}:${SFT_REPLAY_SPLIT}..." >&2
-        # --tokenizer is MODEL_PATH, not a default: the pool stores token ids, so a pool built
-        # for another model is silently wrong rather than an error at load.
-        python3 "$(dirname "$0")/prepare_sft_replay.py" \
-            --hf_dataset "${SFT_REPLAY_DATASET}" \
-            --split "${SFT_REPLAY_SPLIT}" \
-            --output "${SFT_REPLAY_FILES}" \
-            --tokenizer "${MODEL_PATH}" \
-            --max_tokens "${SFT_REPLAY_MAX_TOKENS}"
-    fi
-    # Fail here, not at optimizer step 1, after Ray, the vLLM servers and the Lean REPL cache
-    # have started -- a missing pool would otherwise surface as a crash deep in the actor, or
-    # worse as a run that reports replay enabled and trains without it.
     if [[ ! -s "${SFT_REPLAY_FILES}" ]]; then
-        echo "FATAL: SFT replay pool missing or empty after build: ${SFT_REPLAY_FILES}" >&2
+        echo "FATAL: SFT_REPLAY_ENABLED=1 requires a pre-tokenised parquet at SFT_REPLAY_FILES (${SFT_REPLAY_FILES}); this release does not ship prepare_sft_replay.py." >&2
         exit 1
     fi
 fi

@@ -789,7 +789,7 @@ class LauncherTests(unittest.TestCase):
             "REWARD_MANAGER_PATH": str(Path(recorded["grpo"]) / "lean_reward_hybrid.py"),
             "EXPERIMENT_NAME": "hybrid-grpo", "TRAIN_BATCH_SIZE": "128", "ROLLOUT_N": "8",
             "TOTAL_EPOCHS": "1", "ACTOR_LR": "3e-6", "LR_WARMUP_STEPS": "25", "KL_LOSS_COEF": "0.01",
-            "ROLLOUT_TOP_P": "0.95", "DATA_SEED": "1234", "ACTOR_PACKING": "baseline",
+            "ROLLOUT_TOP_P": "1.0", "DATA_SEED": "1234", "ACTOR_PACKING": "baseline",
             "MAX_PROMPT_LENGTH": "2048", "MAX_RESPONSE_LENGTH": "30720", "MAX_MODEL_LEN": "32768",
             "LEAN_CONSTRUCTION_PENALTY": "0.1", "LEAN_NO_TERMINATION_PENALTY": "0.15",
             "LEAN_TIMEOUT_PENALTY": "0.02", "LEAN_GIBBERISH_PENALTY": "0.5", "LEAN_GIVE_UP_PENALTY": "0.0",

@@ -2,25 +2,22 @@
 
 No Lean runs here. Each response's final candidate, saved as lean_code, is its last
 complete Lean code block; a response without one fails.
-evaluate_prover_lean_verifier.py checks these candidates, and evaluate_prover_feedback.py
-scores the predicted feedback of every attempt in a response (it needs --raw_outputs).
+evaluate_prover_lean_verifier.py checks these candidates with Lean.
 
-Sampling follows the paper's protocol (App. E.2): --max_attempts responses per problem,
-top-p 0.95, at most 32,768 generated tokens, and a temperature set by the sample count
-(utils.prompt_utils.default_generation_temperature): 0.3 for one sample (pass@1), 0.5 up
-to 16 samples, 0.7 up to 32 (pass@32), 0.8 up to 64, and 1.0 above. Prompt flags per
-prover: none for S8, --feedback for the world-model provers (WM8, WM4, WM8-NR),
---reasoning for S8 + reasoning, and --feedback --reasoning for WM8 + reasoning. Prompts
-are plain completions without a chat template, except that DeepSeek-Prover-V2 and
-Goedel-Prover-V2 get their tokenizer chat template automatically (override with
+Sampling follows the paper's miniF2F evaluation protocol (Appendix E): --max_attempts
+responses per problem, top-p 0.95, at most 32,768 generated tokens, and a temperature set
+by the sample count (utils.prompt_utils.default_generation_temperature): 0.3 for one
+sample (pass@1), 0.5 up to 16 samples, 0.7 up to 32 (pass@32), 0.8 up to 64, and 1.0
+above. Prompts are plain completions without a chat template, except that DeepSeek-Prover-V2
+and Goedel-Prover-V2 get their tokenizer chat template automatically (override with
 --use_chat_template or --raw_prompt).
 
 Output: <output_dir>/<model>_<benchmark>_<timestamp>_raw.json. <model> is the Hub ID
 with "/" replaced by "_", or the directory name of a local checkpoint.
 
-Example, one pass@32 evaluation of WM8 after GRPO on miniF2F:
-    python src/evaluate_prover_model_run.py -m EPFL-LARA/lean-world-model-qwen3-8b-grpo \\
-        -i benchmarks/minif2f.jsonl -ma 32 --feedback --raw_outputs --seed 0
+Example, one pass@32 evaluation on miniF2F:
+    python src/evaluate_prover_model_run.py -m <checkpoint> \\
+        -i benchmarks/minif2f.jsonl -ma 32 --raw_outputs --seed 0
 """
 
 import os
@@ -507,8 +504,7 @@ def main():
     parser.add_argument("--batch_size", "-bs", type=int, default=10,
                         help="Number of prompts per generation batch (default: 10).")
     parser.add_argument("--raw_outputs", action="store_true", default=False,
-                        help="Also save the full text of each response; evaluate_prover_feedback.py "
-                             "needs it to score every attempt.")
+                        help="Also save the full text of each response in the raw outputs JSON.")
     parser.add_argument("--resume", action="store_true", default=False,
                         help="Resume from partial results file if it exists.")
     parser.add_argument("--tgat_prompt", "--feedback", action="store_true",

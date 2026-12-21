@@ -13,9 +13,7 @@ Both sides are already in hand, so this costs no extra Lean call:
 * GOLD -- `canonical_annotated_code`, the SAME code with Lean's real messages and proof
   states spliced in, built for the auxiliary CE target.
 
-The metric set is ported from the miniF2F answer-validation notebook
-(notebooks/experiments/vllm_minif2f_answer_validation.ipynb). Its reasoning is worth keeping:
-feedback is not judged by one brittle number, because each single number fails differently.
+Feedback is not judged by one brittle number, because each single number fails differently:
 
 * `block_f1` -- exact match on whitespace-normalised block text. Strictest; a block counts
   only if the model reproduced Lean's message verbatim.
